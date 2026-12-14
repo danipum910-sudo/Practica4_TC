@@ -1,13 +1,10 @@
 %{
 #define YYSTYPE char*
-#define DIM 100 // numero maximo de nodos en el grafo
+#define DIM 20 // numero maximo de nodos en el grafo
 
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-
-int yylex(void);              
-int yyerror(const char*);
 
 // estructura con el conjunto de los ids de nodos
 // no es obligatorio utilizarla, pero conveniente
@@ -100,26 +97,65 @@ void copiar(char* orig[DIM][DIM], char* copia[DIM][DIM]) {
 	}
 }
 
+
+
+//Función auxiliar que concatena cadenas
+char* concatenar_con_sep(char *c1, char *separador, char *c2){
+	size_t tamaño = strlen(c1) + strlen(separador) + strlen(c2) + 1; 
+	/* Calculo tamaño de todo lo que tengo + 1 (carácter terminador) */
+	char *resultado = malloc(tamaño); //Reservo tanta memoria como la que necesito
+	if (resultado != NULL){
+		strcpy(resultado, c1);
+		strcat(resultado, separador);
+		strcat(resultado, c2);
+	}
+	else {
+		resultado = NULL;
+	}
+	return resultado;
+}
+	
 %}
+%token OP CP TRANSICION NUM COMA SEPARADOR EOL
 
-%token ESTADO FLECHA TRANSICION SALTO
+
+%%
+transicion: /* nada */
+	| transicion nodo1 manera nodo2 EOL {add_nodo($2);
+					add_nodo($4);
+					int i1 = ind_nodo($2);
+					int i2 =  ind_nodo($4);
+					if (M_ADY[i1][i2] == NULL){
+						M_ADY[i1][i2] = $3; 
+		/* Mi entrada.txt ya tiene las transiciones
+		en ambos sentidos (i1->i2) y (i2->i1), es 
+		por ello que yo aqui no hago M_ADY[i2][i1],
+		pues ya se establecerá. */
+					}
+					else {
+						char *concatenado = concatenar_con_sep(M_ADY[i1][i2]," + ",$3);
+						M_ADY[i1][i2] = concatenado;
+						
+					}
+				}
+
+nodo1: nodo
+nodo2: nodo
+
+nodo:	OP NUM COMA NUM CP { char* nodoParcial = concatenar_con_sep($1, $2, $3);
+				char * nodo = concatenar_con_sep(nodoParcial,$4,$5);
+				free(nodoParcial); //Liberar memoria dinámica
+				$$ = nodo;
+				
+				}
+				
+manera:	SEPARADOR TRANSICION { $$ = $2; }
+
+
 
 %%
 
-lista :    
-  | lista transicion
-  | lista SALTO
-  ;
-transicion : ESTADO FLECHA TRANSICION ESTADO { int i = ind_nodo($1);
-                                                      if(i == -1){add_nodo($1); i = ind_nodo($1);}
-                                                      int j = ind_nodo($4);
-                                                      if( j == -1){add_nodo($4); j = ind_nodo($4);}
-                                                      M_ADY[i][j] = $3;}
-  ;
-
-%%
-
-int yyerror(const char* s) {
+int yyerror(char* s) {
 	printf("%s\n", s);
 	return -1;
 }
@@ -127,29 +163,23 @@ int yyerror(const char* s) {
 
 // devuelve el camino mas corto entre nodoIni y nodoFin segun M_ADY
 char* camino(char* nodoIni, char* nodoFin) {
-  int ini = ind_nodo(nodoIni);
-  int fin = ind_nodo(nodoFin);
-  if(ini == -1 || fin == -1) return NULL;
-  if(ini == fin) return strdup("");
- 
-  char *actual[DIM][DIM];
-  char *siguiente[DIM][DIM];
-  iniMatriz(actual);
+	int i1 = ind_nodo(nodoIni);
+	int i2 =  ind_nodo(nodoFin);
+	if (i1 != -1 && i2 != -1){
+		char *res[DIM][DIM];
+		char *pot[DIM][DIM];
 
-  copiar(M_ADY,actual);
-  for (int k = 1; k <= NODO_DICT.total; k++) {
-
-      if (actual[ini][fin] != NULL) {
-          return actual[ini][fin];   
-      }
-
-      iniMatriz(siguiente);                 
-      multiplicar(actual, M_ADY, siguiente);
-
-      copiar(siguiente, actual);
-    }
-
-    return NULL;		
+		copiar(M_ADY,pot); //Pot = M^1
+		int n = 1;
+		while (pot[i1][i2] == NULL && n <= DIM){
+			iniMatriz(res); //Res debe empezar a NULL
+			multiplicar(M_ADY, pot, res); // res = M * pot
+			copiar(res,pot); // pot = M^(n+1)
+			n++;
+		}
+		return pot[i1][i2];
+	}
+	return NULL;
 }
 
 int main() {
@@ -173,7 +203,7 @@ int main() {
 		char* nodoIni = "(0,0)"; // nodo inicial segun codificacion elegida
 	
 		//nodo final
-		char* nodoFin = "(5,3)"; // nodo final segun codificacion elegida
+		char* nodoFin = "(4,3)"; // nodo final segun codificacion elegida
 
 		// hallar camino mas corto
 		char* decants = camino(nodoIni, nodoFin);
@@ -186,3 +216,16 @@ int main() {
 
 	return error;
 }
+
+//QUÉ SIGNIFICA CADA TRANSICIÓN
+
+//a: llenarA
+//b: llenarB
+//c: vaciarA
+//d: vaciarB
+//e: llenarBdesdeA
+//f: llenarAdesdeB
+//g: vaciarAenB
+//h: vaciarBenA
+
+
