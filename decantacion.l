@@ -5,7 +5,7 @@
 %}
 
 ESTADO "["[0-9]+,[0-9]+"]"
-TRANSICION [a-z]
+TRANSICION [a-h]
 ID [a-zA-Z_][a-zA-Z0-9_]*      
 
 %%
