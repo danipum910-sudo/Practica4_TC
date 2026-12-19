@@ -8,6 +8,7 @@
 
 int yylex(void);              
 int yyerror(const char*);
+int origen;
 
 // estructura con el conjunto de los ids de nodos
 // no es obligatorio utilizarla, pero conveniente
@@ -52,6 +53,21 @@ void iniMatriz(char* matriz[DIM][DIM]) {
 			matriz[i][j] = NULL;
 		}
 	}
+}
+
+char* concatenar_con_sep(char *c1, char *sep, char *c2){
+  
+  if (c1 == NULL || sep == NULL || c2 == NULL) return NULL;
+
+	size_t tam = strlen(c1) + strlen(sep) + strlen(c2) + 1;
+	char* resultado = malloc(tam);
+	if (resultado != NULL) {
+		strcpy(resultado, c1);
+		strcat(resultado, sep);
+		strcat(resultado, c2);
+	}
+	return resultado;
+
 }
 
 /*
@@ -102,20 +118,23 @@ void copiar(char* orig[DIM][DIM], char* copia[DIM][DIM]) {
 
 %}
 
-%token ESTADO FLECHA TRANSICION SALTO
+%token ESTADO FLECHA TRANSICION GRAFO ID OP CP OB CB SC
 
 %%
 
-lista :    
+fich : lista    
+  | GRAFO ID OB lista CB
+  ;
+lista :
   | lista transicion
-  | lista SALTO
   ;
-transicion : ESTADO FLECHA TRANSICION ESTADO { int i = ind_nodo($1);
+transicion : ESTADO FLECHA ESTADO OP TRANSICION CP SC { int i = ind_nodo($1), j = ind_nodo($3);
                                                       if(i == -1){add_nodo($1); i = ind_nodo($1);}
-                                                      int j = ind_nodo($4);
-                                                      if( j == -1){add_nodo($4); j = ind_nodo($4);}
-                                                      M_ADY[i][j] = $3;}
+                                                      if (j == -1){ add_nodo($3); j = ind_nodo($3);} 
+                                                      if (M_ADY[i][j] == NULL) M_ADY[i][j] = $5;
+                                                      else {M_ADY[i][j] = concatenar_con_sep(M_ADY[i][j], " + ", $5);}}
   ;
+  
 
 %%
 
@@ -170,16 +189,17 @@ int main() {
 		// encontrar el camino mas corto entre nodo inicial y final
 
 		//nodo inicial
-		char* nodoIni = "(0,0)"; // nodo inicial segun codificacion elegida
+		char* nodoIni = "[0,0]"; // nodo inicial segun codificacion elegida
 	
 		//nodo final
-		char* nodoFin = "(5,3)"; // nodo final segun codificacion elegida
+		char* nodoFin = "[0,5]"; // nodo final segun codificacion elegida
 
 		// hallar camino mas corto
 		char* decants = camino(nodoIni, nodoFin);
 		
 		printf("Nodo inicial  : %s\n", nodoIni);
-		printf("Decantaciones : %s\n", decants);
+    if(decants == NULL) printf("No hay camino \n");
+		else{printf("Decantaciones : %s\n", decants);}
 		printf("Nodo final    : %s\n", nodoFin);
 		
 	}
